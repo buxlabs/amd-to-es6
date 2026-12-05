@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('fs')
-const shell = require('shelljs')
+const { spawnSync } = require('node:child_process')
 const path = require('path')
 const os = require('os')
 
@@ -11,10 +11,14 @@ function compare (result, output) {
   return result.replace(/\s+/g, '') === output.replace(/\s+/g, '')
 }
 
+function run (args) {
+  return spawnSync(process.execPath, [bin, ...args.split(' ')], { encoding: 'utf8' })
+}
+
 test('allows to convert a file through cli', () => {
   const args = 'test/fixture/cli/single-file/input.js'
   const output = fs.readFileSync(path.join(__dirname, '../../fixture/cli/single-file/output.js'), 'utf8')
-  const result = shell.exec(`node ${bin} ${args}`, { silent: true })
+  const result = run(args)
   assert.ok(compare(output, result.stdout))
 })
 
@@ -23,7 +27,7 @@ test('allows to convert multiple files within a directory', () => {
   const glob = '*.js'
   const dest = 'test/fixture/cli/multiple-files/outputs'
   const args = `--src=${src} --glob=${glob} --dest=${dest}`
-  shell.exec(`node ${bin} ${args}`, { silent: true })
+  run(args)
   const input1 = path.join(__dirname, '../../../', dest, 'input1.js')
   const input2 = path.join(__dirname, '../../../', dest, 'input2.js')
   const output1 = path.join(__dirname, '../../../', dest, 'output1.js')
@@ -44,11 +48,11 @@ test('allows to convert multiple files recursively into an unexisting dir', () =
   const glob = '*.js'
   const dest = path.join(tmp, 'amd-to-es6-test1')
   const args = `--src=${src} --glob=${glob} --dest=${dest}`
-  shell.exec(`node ${bin} ${args}`)
+  run(args)
   const output = path.join(dest, 'input1.js')
   const result = fs.readFileSync(output, 'utf8')
   assert.ok(result)
-  shell.exec(`rm -rf ${dest}`)
+  fs.rmSync(dest, { recursive: true, force: true })
 })
 
 test('allows to convert multiple files recursively using the glob option', () => {
@@ -56,7 +60,7 @@ test('allows to convert multiple files recursively using the glob option', () =>
   const glob = '**/*.js'
   const dest = 'test/fixture/cli/multiple-files-recursive/outputs'
   const args = `--src=${src} --glob=${glob} --dest=${dest}`
-  shell.exec(`node ${bin} ${args}`, { silent: true })
+  run(args)
   const input1 = path.join(__dirname, '../../../', dest, 'input1.js')
   const input2 = path.join(__dirname, '../../../', dest, 'dir/input2.js')
   const output1 = path.join(__dirname, '../../../', dest, 'output1.js')
@@ -75,7 +79,7 @@ test('allows to convert multiple files recursively using the recursive option', 
   const src = 'test/fixture/cli/multiple-files-recursive/inputs'
   const dest = 'test/fixture/cli/multiple-files-recursive/outputs'
   const args = `--src=${src} --dest=${dest} --recursive`
-  shell.exec(`node ${bin} ${args}`, { silent: true })
+  run(args)
   const input1 = path.join(__dirname, '../../../', dest, 'input1.js')
   const input2 = path.join(__dirname, '../../../', dest, 'dir/input2.js')
   const output1 = path.join(__dirname, '../../../', dest, 'output1.js')
@@ -95,7 +99,7 @@ test('allows to replace given file with a compiled one', () => {
   const src = 'test/fixture/cli/input.js'
   const filepath = path.join(__dirname, '../../../', src)
   fs.writeFileSync(filepath, content)
-  shell.exec(`node ${bin} ${src} --replace`, { silent: true })
+  run(`${src} --replace`)
   const output = fs.readFileSync(filepath, 'utf8')
   assert.ok(compare(output, 'export default 123;'))
   fs.unlinkSync(filepath)
@@ -109,9 +113,9 @@ test('allows to replace given files within a directory', () => {
   const src = 'test/fixture/cli/replace-files/input.js'
   const filepath = path.join(__dirname, '../../../', src)
   fs.writeFileSync(filepath, content)
-  const result = shell.exec(`node ${bin} --src=${dirpath} --replace`, { silent: true })
+  const result = run(`--src=${dirpath} --replace`)
   const output = fs.readFileSync(filepath, 'utf8')
-  assert.ok(result.code === 0)
+  assert.ok(result.status === 0)
   assert.ok(compare(output, 'export default 712;'))
   fs.unlinkSync(filepath)
   fs.rmdirSync(dirpath)
@@ -120,12 +124,12 @@ test('allows to replace given files within a directory', () => {
 test.skip("allows to convert a single file and change it's suffix", () => {
   const src = 'test/fixture/cli/input-replace-suffix/input.js'
   const filepath = path.join(__dirname, '../../../', src)
-  const result = shell.exec(`node ${bin} ${src} --replace --suffix=es6`, { silent: true })
+  const result = run(`${src} --replace --suffix=es6`)
   const destpath = filepath.replace(/\.js$/, '.es6')
   const output = fs.readFileSync(destpath, 'utf8')
   fs.unlinkSync(destpath)
   fs.writeFileSync(filepath, 'define(function () { return 142; });')
-  assert.ok(result.code === 0)
+  assert.ok(result.status === 0)
   assert.ok(compare(output, 'export default 142;'))
 })
 
@@ -134,11 +138,11 @@ test.skip('allows to convert multiple files and change their suffix', () => {
   const dirpath = path.join(__dirname, '../../../', dir)
   const src = 'test/fixture/cli/replace-suffix-files/input.js'
   const filepath = path.join(__dirname, '../../../', src)
-  const result = shell.exec(`node ${bin} --src=${dirpath} --replace --suffix=es6`, { silent: true })
+  const result = run(`--src=${dirpath} --replace --suffix=es6`)
   const destpath = filepath.replace(/\.js$/, '.es6')
   const output = fs.readFileSync(destpath, 'utf8')
   fs.writeFileSync(filepath, 'define(function () { return 617; });')
-  assert.ok(result.code === 0)
+  assert.ok(result.status === 0)
   assert.ok(compare(output, 'export default 617;'))
   fs.unlinkSync(destpath)
 })
@@ -149,18 +153,18 @@ test('allows to beautify the output', () => {
   }
   const args = 'test/fixture/cli/beautify-file/input.js'
   const output = fs.readFileSync(path.join(__dirname, '../../fixture/cli/beautify-file/output.js'), 'utf8')
-  const result = shell.exec(`node ${bin} --beautify ${args}`, { silent: true })
+  const result = run(`--beautify ${args}`)
   assert.ok(replaceNewlines(output) === replaceNewlines(result.stdout))
 })
 
 test('allows to generate code with double quotes', () => {
   const args = 'test/fixture/cli/double-quotes/input.js'
   const output = fs.readFileSync(path.join(__dirname, '../../fixture/cli/double-quotes/output.js'), 'utf8')
-  const result = shell.exec(`node ${bin} --quotes=double ${args}`, { silent: true })
+  const result = run(`--quotes=double ${args}`)
   assert.ok(compare(output, result.stdout))
 })
 
 test('throws an error if dest is not provided', () => {
-  const result = shell.exec(`node ${bin} --src=hello`, { silent: true })
-  assert.ok(result.code === 1)
+  const result = run('--src=hello')
+  assert.ok(result.status === 1)
 })

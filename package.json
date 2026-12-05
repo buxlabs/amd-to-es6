@@ -28,9 +28,6 @@
     "url": "https://github.com/buxlabs/amd-to-es6/issues"
   },
   "homepage": "https://github.com/buxlabs/amd-to-es6#readme",
-  "devDependencies": {
-    "shelljs": "^0.10.0"
-  },
   "dependencies": {
     "abstract-syntax-tree": "^2.22.0",
     "commander": "^14.0.2",
