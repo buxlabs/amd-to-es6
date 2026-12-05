@@ -32,7 +32,6 @@
     "abstract-syntax-tree": "^2.22.0",
     "commander": "^15.1.0",
     "glob": "^15.0.0",
-    "mkdirp": "^3.0.1",
     "pure-utilities": "^1.4.6"
   }
 }

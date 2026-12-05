@@ -5,7 +5,6 @@ const program = new Command();
 const fs = require("fs");
 const path = require("path");
 const glob = require("glob");
-const mkdirp = require("mkdirp");
 const amdtoes6 = require("../index");
 
 program
@@ -81,7 +80,7 @@ if (!settings.src) {
 }
 
 if (settings.dest) {
-  mkdirp.sync(settings.dest);
+  fs.mkdirSync(settings.dest, { recursive: true });
 }
 
 if (settings.src && (settings.dest || settings.replace)) {
