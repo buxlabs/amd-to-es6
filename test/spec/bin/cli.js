@@ -19,6 +19,14 @@ function createTemporaryDirectory () {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'amd-to-es6-'))
 }
 
+function read (dir, file) {
+  return fs.readFileSync(path.join(dir, file), 'utf8')
+}
+
+function fixture (file) {
+  return read(path.join(__dirname, '../../fixture/cli'), file)
+}
+
 test('allows to convert a file through cli', () => {
   const args = 'test/fixture/cli/single-file/input.js'
   const output = fs.readFileSync(path.join(__dirname, '../../fixture/cli/single-file/output.js'), 'utf8')
@@ -28,101 +36,60 @@ test('allows to convert a file through cli', () => {
 
 test('allows to convert multiple files within a directory', () => {
   const src = 'test/fixture/cli/multiple-files/inputs'
-  const glob = '*.js'
-  const dest = 'test/fixture/cli/multiple-files/outputs'
-  const args = `--src=${src} --glob=${glob} --dest=${dest}`
-  run(args)
-  const input1 = path.join(__dirname, '../../../', dest, 'input1.js')
-  const input2 = path.join(__dirname, '../../../', dest, 'input2.js')
-  const output1 = path.join(__dirname, '../../../', dest, 'output1.js')
-  const output2 = path.join(__dirname, '../../../', dest, 'output2.js')
-  const content1 = fs.readFileSync(input1, 'utf8')
-  const content2 = fs.readFileSync(input2, 'utf8')
-  const result1 = fs.readFileSync(output1, 'utf8')
-  const result2 = fs.readFileSync(output2, 'utf8')
-  assert.ok(compare(content1, result1))
-  assert.ok(compare(content2, result2))
-  fs.unlinkSync(input1)
-  fs.unlinkSync(input2)
+  const dest = createTemporaryDirectory()
+  const result = run(`--src=${src} --glob=*.js --dest=${dest}`)
+  assert.equal(result.status, 0)
+  assert.ok(compare(read(dest, 'input1.js'), fixture('multiple-files/outputs/output1.js')))
+  assert.ok(compare(read(dest, 'input2.js'), fixture('multiple-files/outputs/output2.js')))
+  fs.rmSync(dest, { recursive: true, force: true })
 })
 
 test('allows to convert multiple files recursively into an unexisting dir', () => {
-  const tmp = os.tmpdir()
   const src = 'test/fixture/cli/multiple-files/inputs'
-  const glob = '*.js'
-  const dest = path.join(tmp, 'amd-to-es6-test1')
-  const args = `--src=${src} --glob=${glob} --dest=${dest}`
-  run(args)
-  const output = path.join(dest, 'input1.js')
-  const result = fs.readFileSync(output, 'utf8')
-  assert.ok(result)
-  fs.rmSync(dest, { recursive: true, force: true })
+  const dir = createTemporaryDirectory()
+  const dest = path.join(dir, 'unexisting', 'dir')
+  const result = run(`--src=${src} --glob=*.js --dest=${dest}`)
+  assert.equal(result.status, 0)
+  assert.ok(compare(read(dest, 'input1.js'), fixture('multiple-files/outputs/output1.js')))
+  fs.rmSync(dir, { recursive: true, force: true })
 })
 
 test('allows to convert multiple files recursively using the glob option', () => {
   const src = 'test/fixture/cli/multiple-files-recursive/inputs'
-  const glob = '**/*.js'
-  const dest = 'test/fixture/cli/multiple-files-recursive/outputs'
-  const args = `--src=${src} --glob=${glob} --dest=${dest}`
-  run(args)
-  const input1 = path.join(__dirname, '../../../', dest, 'input1.js')
-  const input2 = path.join(__dirname, '../../../', dest, 'dir/input2.js')
-  const output1 = path.join(__dirname, '../../../', dest, 'output1.js')
-  const output2 = path.join(__dirname, '../../../', dest, 'dir/output2.js')
-  const content1 = fs.readFileSync(input1, 'utf8')
-  const content2 = fs.readFileSync(input2, 'utf8')
-  const result1 = fs.readFileSync(output1, 'utf8')
-  const result2 = fs.readFileSync(output2, 'utf8')
-  assert.ok(compare(content1, result1))
-  assert.ok(compare(content2, result2))
-  fs.unlinkSync(input1)
-  fs.unlinkSync(input2)
+  const dest = createTemporaryDirectory()
+  const result = run(`--src=${src} --glob=**/*.js --dest=${dest}`)
+  assert.equal(result.status, 0)
+  assert.ok(compare(read(dest, 'input1.js'), fixture('multiple-files-recursive/outputs/output1.js')))
+  assert.ok(compare(read(dest, 'dir/input2.js'), fixture('multiple-files-recursive/outputs/dir/output2.js')))
+  fs.rmSync(dest, { recursive: true, force: true })
 })
 
 test('allows to convert multiple files recursively using the recursive option', () => {
   const src = 'test/fixture/cli/multiple-files-recursive/inputs'
-  const dest = 'test/fixture/cli/multiple-files-recursive/outputs'
-  const args = `--src=${src} --dest=${dest} --recursive`
-  run(args)
-  const input1 = path.join(__dirname, '../../../', dest, 'input1.js')
-  const input2 = path.join(__dirname, '../../../', dest, 'dir/input2.js')
-  const output1 = path.join(__dirname, '../../../', dest, 'output1.js')
-  const output2 = path.join(__dirname, '../../../', dest, 'dir/output2.js')
-  const content1 = fs.readFileSync(input1, 'utf8')
-  const content2 = fs.readFileSync(input2, 'utf8')
-  const result1 = fs.readFileSync(output1, 'utf8')
-  const result2 = fs.readFileSync(output2, 'utf8')
-  assert.ok(compare(content1, result1))
-  assert.ok(compare(content2, result2))
-  fs.unlinkSync(input1)
-  fs.unlinkSync(input2)
+  const dest = createTemporaryDirectory()
+  const result = run(`--src=${src} --dest=${dest} --recursive`)
+  assert.equal(result.status, 0)
+  assert.ok(compare(read(dest, 'input1.js'), fixture('multiple-files-recursive/outputs/output1.js')))
+  assert.ok(compare(read(dest, 'dir/input2.js'), fixture('multiple-files-recursive/outputs/dir/output2.js')))
+  fs.rmSync(dest, { recursive: true, force: true })
 })
 
 test('allows to replace given file with a compiled one', () => {
-  const content = 'define(function () { return 123; });'
-  const src = 'test/fixture/cli/input.js'
-  const filepath = path.join(__dirname, '../../../', src)
-  fs.writeFileSync(filepath, content)
-  run(`${src} --replace`)
-  const output = fs.readFileSync(filepath, 'utf8')
-  assert.ok(compare(output, 'export default 123;'))
-  fs.unlinkSync(filepath)
+  const dir = createTemporaryDirectory()
+  fs.writeFileSync(path.join(dir, 'input.js'), 'define(function () { return 123; });')
+  const result = run('input.js --replace', { cwd: dir })
+  assert.equal(result.status, 0)
+  assert.ok(compare(read(dir, 'input.js'), 'export default 123;'))
+  fs.rmSync(dir, { recursive: true, force: true })
 })
 
 test('allows to replace given files within a directory', () => {
-  const dir = 'test/fixture/cli/replace-files'
-  const dirpath = path.join(__dirname, '../../../', dir)
-  fs.mkdirSync(dirpath)
-  const content = 'define(function () { return 712; });'
-  const src = 'test/fixture/cli/replace-files/input.js'
-  const filepath = path.join(__dirname, '../../../', src)
-  fs.writeFileSync(filepath, content)
-  const result = run(`--src=${dirpath} --replace`)
-  const output = fs.readFileSync(filepath, 'utf8')
-  assert.ok(result.status === 0)
-  assert.ok(compare(output, 'export default 712;'))
-  fs.unlinkSync(filepath)
-  fs.rmdirSync(dirpath)
+  const dir = createTemporaryDirectory()
+  fs.writeFileSync(path.join(dir, 'input.js'), 'define(function () { return 712; });')
+  const result = run(`--src=${dir} --replace`)
+  assert.equal(result.status, 0)
+  assert.ok(compare(read(dir, 'input.js'), 'export default 712;'))
+  fs.rmSync(dir, { recursive: true, force: true })
 })
 
 test("allows to convert a single file and change it's suffix", () => {

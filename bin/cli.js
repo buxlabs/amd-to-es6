@@ -70,6 +70,7 @@ function convertFiles(files, options) {
       fs.unlinkSync(filepath);
     }
     destpath = replaceSuffix(destpath, options.suffix);
+    fs.mkdirSync(path.dirname(destpath), { recursive: true });
     fs.writeFileSync(destpath, compiled);
   });
 }
