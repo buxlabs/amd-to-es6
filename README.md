@@ -28,6 +28,8 @@ This tool exposes both a cli and a programmatic interface.
 
 Requires Node.js 24.12.0 or newer.
 
+Version 1.0.0 changes the output of the converter, see the [changelog](CHANGELOG.md) for the list of breaking changes.
+
 ## Usage
 
 ### cli
@@ -67,7 +69,6 @@ Convert files that contain JSX with:
     -d, --dest <dirname>    Directory of the destination files
     -g, --glob [glob]       Glob pattern for the src to match for input files (default: *.js)
     -r, --recursive         Set glob pattern to **/*.js with no hassle
-    -b, --beautify          Beautify the output
     --replace               Replace the input files with results
     --suffix <string>       Replace suffix of the files
     --jsx                   Support JSX syntax in the source files

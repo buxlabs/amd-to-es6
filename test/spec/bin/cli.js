@@ -116,16 +116,6 @@ test('allows to convert multiple files and change their suffix', () => {
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
-test('allows to beautify the output', () => {
-  function replaceNewlines (str) {
-    return str.replace(/(\W)/g, '')
-  }
-  const args = 'test/fixture/cli/beautify-file/input.js'
-  const output = fs.readFileSync(path.join(__dirname, '../../fixture/cli/beautify-file/output.js'), 'utf8')
-  const result = run(`--beautify ${args}`)
-  assert.ok(replaceNewlines(output) === replaceNewlines(result.stdout))
-})
-
 test('allows to generate code with double quotes', () => {
   const args = 'test/fixture/cli/double-quotes/input.js'
   const output = fs.readFileSync(path.join(__dirname, '../../fixture/cli/double-quotes/output.js'), 'utf8')
@@ -212,4 +202,11 @@ test('replaces files using double quotes', () => {
   const output = 'import a from "a";\nimport b from "b";\nvar c = "single";\nvar d = "double";\nexport default [a, b, c, d];\n'
   assert.equal(replaceMixedQuotes('--quotes=double'), output)
   assert.equal(replaceMixedQuotes('--quotes double'), output)
+})
+
+test('does not accept the removed beautify option', () => {
+  const result = run('--beautify test/fixture/cli/single-file/input.js')
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /unknown option '--beautify'/)
+  assert.equal(result.stdout, '')
 })

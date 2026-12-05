@@ -13,7 +13,6 @@ program
   .option("-d, --dest <dirname>", "Directory of the destination files")
   .option("-g, --glob [glob]", "Glob pattern for the src")
   .option("-r, --recursive", "Set glob pattern to **/*.js with no hassle")
-  .option("-b, --beautify", "Beautify the output")
   .option("--replace", "Replace the input files with results")
   .option("--suffix <string>", "Replace suffix of the files")
   .option("--jsx", "Support JSX syntax in the source files")

@@ -1,5 +1,41 @@
 # @buxlabs/amd-to-es6 changelog
 
+## 1.0.0
+
+Breaking changes:
+
+* edit: require node >= 24.12.0
+* edit: keep the whitespace, comments, semicolons and quotes of the input by default, pass `whitespace: false` to get the previous, uniform output
+* edit: the `quotes` option is `auto` by default in the cli too, it keeps the quotes of the input
+* edit: `this` at the top level of the callback becomes `globalThis`, or the `exports` object if the module asks for it (#111)
+* edit: code that uses the `exports` object as a value gets a local `exports` object (#106)
+* remove: empty `export {}` in modules that ask for `exports` but do not use it
+* remove: the `--beautify` flag of the cli, it had no effect
+
+Other changes:
+
+* add: support jsx with the `jsx` option and the `--jsx` flag (#82)
+* add: convert `require(['foo'], function (foo) {})` calls at the top level of a file (#127)
+* add: convert `module.exports = foo` to `export default foo` (#127)
+* add: support the `exports` dependency bound to a different name, e.g. `define(['exports'], function (_) {})` (#106)
+* add: convert `foo = require('foo')` when the variable is declared earlier (#114)
+* add: bring back the comments support
+* fix: the `quotes` option works again, in the cli and in the node api (#121, #133)
+* fix: handle an export that is assigned more than once
+* fix: handle nested classes with constructors (#137)
+* fix: create nested directories of the destination in the cli
+* fix: bring back the cli tests for the `--suffix` flag (#115)
+* edit: update abstract-syntax-tree, commander and glob
+* edit: use node:test, node's coverage and node:child_process in tests, the code coverage is 100%
+* remove: mkdirp and pure-utilities dependencies
+* remove: ava, nyc, shelljs and standard dev dependencies, travis config
+
+## 0.16.4
+* edit: update dependencies
+
+## 0.16.3
+* edit: update dependencies
+
 ## 0.16.2
 * edit: update dependencies
 
