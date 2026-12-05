@@ -5,6 +5,8 @@ const isDefineWithObjectExpression = require('../lib/isDefineWithObjectExpressio
 const getDefineCallbackArguments = require('../lib/getDefineCallbackArguments')
 const getDefineDependencies = require('../lib/getDefineDependencies')
 const getIdentifierReferences = require('../lib/getIdentifierReferences')
+const getThisExpressions = require('../lib/getThisExpressions')
+const isDefineWithExports = require('../lib/isDefineWithExports')
 const isReturnStatement = require('../lib/isReturnStatement')
 const isVariableDeclaration = require('../lib/isVariableDeclaration')
 const isRequireCallExpression = require('../lib/isRequireCallExpression')
@@ -29,6 +31,14 @@ function getImmediatelyInvokedFunctionExpression (body) {
       arguments: []
     }
   }
+}
+
+function hasUseStrict (body) {
+  return body.some(node => {
+    return node.type === 'ExpressionStatement' &&
+      node.expression.type === 'Literal' &&
+      node.expression.value === 'use strict'
+  })
 }
 
 class Module extends AbstractSyntaxTree {
@@ -64,6 +74,7 @@ class Module extends AbstractSyntaxTree {
 
   prepare (define) {
     this.renameExportsParameter(define)
+    this.replaceThisExpressions(define)
     this.removeTrueIfStatements()
     this.flattenAssignments()
     this.wrapMultipleReturns(define)
@@ -82,6 +93,26 @@ class Module extends AbstractSyntaxTree {
         parent.shorthand = false
       }
     })
+  }
+
+  // this is undefined at the top level of an es module, amd loaders call
+  // the callback with the exports object if the module asks for it,
+  // otherwise this is the global object unless the callback is strict
+  replaceThisExpressions (define) {
+    const callback = getDefineCallbackArguments(define)
+    const name = this.getThisReplacement(define, callback)
+    if (!name) return
+    getThisExpressions(callback).forEach(node => {
+      node.type = 'Identifier'
+      node.name = name
+    })
+  }
+
+  getThisReplacement (define, callback) {
+    if (callback.type === 'ArrowFunctionExpression') return 'globalThis'
+    if (isDefineWithExports(define)) return 'exports'
+    if (hasUseStrict(this._tree.body) || hasUseStrict(callback.body.body)) return null
+    return 'globalThis'
   }
 
   removeTrueIfStatements () {

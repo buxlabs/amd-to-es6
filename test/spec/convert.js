@@ -511,3 +511,64 @@ test('(convert) it keeps the exports object when other properties are defined on
   const result = converter('define(["exports"], function (exports) { Object.defineProperty(exports, "a", { value: 1 }); });')
   assert.equal(normalize(result), normalize('var exports = {}; Object.defineProperty(exports, "a", { value: 1 });'))
 })
+
+// https://github.com/buxlabs/amd-to-es6/issues/111
+test('(convert) it replaces the top level this with globalThis', () => {
+  assert.ok(convert('define/issue-111'))
+})
+
+test('(convert) it replaces this in an arrow function callback', () => {
+  const result = converter('define(["a"], (a) => { var self = this; return self; });')
+  assert.equal(normalize(result), normalize('import a from "a"; var self = globalThis; export default self;'))
+})
+
+test('(convert) it replaces this in an arrow function callback without a block', () => {
+  const result = converter('define(() => this);')
+  assert.equal(normalize(result), normalize('export default globalThis;'))
+})
+
+test('(convert) it replaces this in a strict arrow function callback', () => {
+  const result = converter('"use strict"; define(() => { return this; });')
+  assert.equal(normalize(result), normalize('export default globalThis;'))
+})
+
+test('(convert) it replaces this only where it belongs to the callback', () => {
+  const result = converter(`
+    define(function () {
+      var a = () => this.x;
+      function b () { return this; }
+      var c = { d () { return this; }, e: function () { return this; } };
+      class F { g = this; h () { return this; } }
+      var i = class { j () { return this; } };
+      return [a, b, c, F, i, this];
+    });
+  `)
+  assert.equal(normalize(result), normalize(`
+    var a = () => globalThis.x;
+    function b () { return this; }
+    var c = { d () { return this; }, e: function () { return this; } };
+    class F { g = this; h () { return this; } }
+    var i = class { j () { return this; } };
+    export default [a, b, c, F, i, globalThis];
+  `))
+})
+
+test('(convert) it does not replace this in a strict callback', () => {
+  const result = converter('define(function () { "use strict"; return this; });')
+  assert.equal(normalize(result), normalize('export default this;'))
+})
+
+test('(convert) it does not replace this in a callback of a strict script', () => {
+  const result = converter('"use strict"; define(function () { return this; });')
+  assert.equal(normalize(result), normalize('export default this;'))
+})
+
+test('(convert) it treats this as the exports object when the callback asks for exports', () => {
+  const result = converter('define(["exports"], function (exports) { "use strict"; this.a = 1; exports.b = 2; });')
+  assert.equal(normalize(result), normalize('var c = 1; var d = 2; export {c as a, d as b};'))
+})
+
+test('(convert) it replaces this with globalThis in an arrow function callback that asks for exports', () => {
+  const result = converter('define(["exports"], (exports) => { exports.a = this; });')
+  assert.equal(normalize(result), normalize('var b = globalThis; export {b as a};'))
+})
