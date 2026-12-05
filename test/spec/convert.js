@@ -397,3 +397,13 @@ test('(Module) it parses the source with the next option enabled', () => {
   assert.equal(tree.type, 'Program')
   assert.equal(options.next, true)
 })
+
+// https://github.com/buxlabs/amd-to-es6/issues/82
+test('(convert) it converts a module with a multiline jsx element when the jsx option is set', () => {
+  assert.ok(convert('jsx/issue-82', { jsx: true }))
+})
+
+test('(convert) it throws on jsx when the jsx option is not set', () => {
+  const input = 'define(["react"], (React) => { return <div />; });'
+  assert.throws(() => converter(input), /Unexpected token/)
+})

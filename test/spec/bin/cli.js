@@ -177,3 +177,17 @@ test('throws an error if the quotes option is invalid', () => {
   assert.equal(result.stderr, 'Invalid value for --quotes. Allowed: single, double, auto')
   assert.equal(result.stdout, '')
 })
+
+test('allows to convert a file with jsx syntax', () => {
+  const args = 'test/fixture/jsx/issue-82/input.jsx'
+  const output = fs.readFileSync(path.join(__dirname, '../../fixture/jsx/issue-82/output.jsx'), 'utf8')
+  const result = run(`--jsx ${args}`)
+  assert.equal(result.status, 0)
+  assert.ok(compare(output, result.stdout))
+})
+
+test('fails on jsx syntax if the jsx option is not provided', () => {
+  const result = run('test/fixture/jsx/issue-82/input.jsx')
+  assert.notEqual(result.status, 0)
+  assert.equal(result.stdout, '')
+})

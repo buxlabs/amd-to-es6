@@ -59,6 +59,7 @@ Convert multiple files and replace them with:
     -b, --beautify          Beautify the output
     --replace           Replace the input files with results
     --suffix <string>   Replace suffix of the files
+    --jsx               Support JSX syntax in the source files
     --quotes            Single, double or auto quotes in the output
 
 ```

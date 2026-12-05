@@ -16,6 +16,7 @@ program
   .option("-b, --beautify", "Beautify the output")
   .option("--replace", "Replace the input files with results")
   .option("--suffix <string>", "Replace suffix of the files")
+  .option("--jsx", "Support JSX syntax in the source files")
   .option(
     "--quotes <type>",
     "Single, double or auto quotes in the output",
