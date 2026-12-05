@@ -1,7 +1,19 @@
 'use strict'
 
 const AbstractSyntaxTree = require('abstract-syntax-tree')
-const utils = require('pure-utilities')
+
+function findFreeIdentifier (identifiers) {
+  let alphabet = 'abcdefghijklmnopqrstuvwxyz'.split('')
+  let index = 0
+  while (identifiers.includes(alphabet[index])) {
+    index += 1
+    if (index === alphabet.length) {
+      index = 0
+      alphabet = alphabet.map(character => '_' + character)
+    }
+  }
+  return alphabet[index]
+}
 
 module.exports = class Analyzer extends AbstractSyntaxTree {
   constructor (source, options) {
@@ -14,7 +26,7 @@ module.exports = class Analyzer extends AbstractSyntaxTree {
   }
 
   createIdentifier () {
-    const identifier = utils.array.identifier(this.identifiers)
+    const identifier = findFreeIdentifier(this.identifiers)
     this.identifiers.push(identifier)
     return identifier
   }
