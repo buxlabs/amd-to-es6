@@ -179,3 +179,37 @@ test('accepts the quotes option in any letter case', () => {
   assert.equal(result.status, 0)
   assert.ok(compare(result.stdout, "export default { hello: 'world' };"))
 })
+
+// https://github.com/buxlabs/amd-to-es6/issues/133
+const mixed = "define(['a', \"b\"], function (a, b) {\n  var c = 'single';\n  var d = \"double\";\n  return [a, b, c, d];\n});\n"
+
+function replaceMixedQuotes (args) {
+  const dir = createTemporaryDirectory()
+  fs.mkdirSync(path.join(dir, 'nested'))
+  fs.writeFileSync(path.join(dir, 'one.js'), mixed)
+  fs.writeFileSync(path.join(dir, 'nested', 'two.js'), mixed)
+  const result = run(`--src=${dir} --replace -r ${args}`.trim())
+  const files = [read(dir, 'one.js'), read(dir, 'nested/two.js')]
+  fs.rmSync(dir, { recursive: true, force: true })
+  assert.equal(result.status, 0)
+  assert.equal(files[0], files[1])
+  return files[0]
+}
+
+test('keeps the quotes of the replaced files by default', () => {
+  const output = "import a from 'a';\nimport b from \"b\";\nvar c = 'single';\nvar d = \"double\";\nexport default [a, b, c, d];\n"
+  assert.equal(replaceMixedQuotes(''), output)
+  assert.equal(replaceMixedQuotes('--quotes=auto'), output)
+})
+
+test('replaces files using single quotes', () => {
+  const output = "import a from 'a';\nimport b from 'b';\nvar c = 'single';\nvar d = 'double';\nexport default [a, b, c, d];\n"
+  assert.equal(replaceMixedQuotes('--quotes=single'), output)
+  assert.equal(replaceMixedQuotes('--quotes single'), output)
+})
+
+test('replaces files using double quotes', () => {
+  const output = 'import a from "a";\nimport b from "b";\nvar c = "single";\nvar d = "double";\nexport default [a, b, c, d];\n'
+  assert.equal(replaceMixedQuotes('--quotes=double'), output)
+  assert.equal(replaceMixedQuotes('--quotes double'), output)
+})
