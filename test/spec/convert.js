@@ -1,5 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
 const { convert, convertWithMap } = require('../helper/spec')
 const converter = require('../../index')
 const Module = require('../../src/class/Module')
@@ -1003,4 +1005,16 @@ test('(convert) it converts only a plain module.exports assignment', () => {
   inputs.forEach(input => {
     assert.equal(converter(`define(function(require, exports, module) {\n  ${input}\n});\n`), `${input}\n`)
   })
+})
+
+// https://github.com/buxlabs/amd-to-es6/issues/137
+test('(convert) it converts nested classes with constructors', () => {
+  assert.ok(convert('define/issue-137'))
+})
+
+test('(convert) it converts nested classes with constructors if the whitespace option is disabled', () => {
+  const input = fs.readFileSync(path.join(__dirname, '../fixture/define/issue-137/input.js'), 'utf8')
+  const result = converter(input, { whitespace: false })
+  assert.equal(result.match(/constructor\(\) \{/g).length, 4)
+  assert.ok(result.endsWith('var a = MyClass;\nexport {a as MyClass};\n'))
 })
