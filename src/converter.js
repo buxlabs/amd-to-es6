@@ -4,7 +4,7 @@ const Module = require('./class/Module')
 const { convertDynamicImport, revertDynamicImportConversion } = require('./utilities/dynamic-import')
 
 module.exports = function (source, options) {
-  options = options || {}
+  options = { whitespace: true, ...options }
   if (source.indexOf('define') === -1) { return source }
   source = convertDynamicImport(source)
 

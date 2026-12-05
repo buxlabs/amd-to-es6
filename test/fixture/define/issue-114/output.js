@@ -1,5 +1,5 @@
-import Foo from "foo";
+import Foo from 'foo';
 var x, y;
 x = 1;
-y = "bar";
+y = 'bar';
 exports.Foo = Foo;

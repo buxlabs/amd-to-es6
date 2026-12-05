@@ -59,13 +59,13 @@ module.exports = class Importer extends AbstractSyntaxTree {
   }
 
   getExpressionStatementRequire (node) {
-    return getImportDeclaration(node.expression.arguments[0].value)
+    return getImportDeclaration(node.expression.arguments[0].value, undefined, node.expression.arguments[0].raw)
   }
 
   getVariableDeclaratorRequire (node) {
     const param = node.id.type === 'ObjectPattern' ? node.id : node.id.name
-    const element = node.init && node.init.arguments && node.init.arguments[0].value
-    return getImportDeclaration(element, param)
+    const element = node.init.arguments[0]
+    return getImportDeclaration(element.value, param, element.raw)
   }
 
   getVariableDeclaratorWithMemberExpressionRequire (node) {
@@ -74,12 +74,12 @@ module.exports = class Importer extends AbstractSyntaxTree {
     while (expression.object && expression.object.type === 'MemberExpression') {
       expression = expression.object
     }
-    const element = expression && expression.object && expression.object.arguments && expression.object.arguments[0].value
+    const element = expression.object.arguments[0]
     expression.object.replacement = {
       parent: 'object',
       child: { type: 'Identifier', name: identifier }
     }
-    return getImportDeclaration(element, identifier)
+    return getImportDeclaration(element.value, identifier, element.raw)
   }
 
   getMemberExpressionRequire (node) {
@@ -88,7 +88,7 @@ module.exports = class Importer extends AbstractSyntaxTree {
       parent: 'object',
       child: { type: 'Identifier', name: identifier }
     }
-    return getImportDeclaration(node.callee.object.arguments[0].value, identifier)
+    return getImportDeclaration(node.callee.object.arguments[0].value, identifier, node.callee.object.arguments[0].raw)
   }
 
   getAssignmentExpressionRequire (node) {
@@ -97,7 +97,7 @@ module.exports = class Importer extends AbstractSyntaxTree {
       parent: 'right',
       child: { type: 'Identifier', name: identifier }
     }
-    return getImportDeclaration(node.right.arguments[0].value, identifier)
+    return getImportDeclaration(node.right.arguments[0].value, identifier, node.right.arguments[0].raw)
   }
 
   // var foo; foo = require('foo') can become import foo from 'foo'
@@ -119,7 +119,7 @@ module.exports = class Importer extends AbstractSyntaxTree {
       declaration.remove = true
     }
     node.remove = true
-    return getImportDeclaration(node.right.arguments[0].value, name)
+    return getImportDeclaration(node.right.arguments[0].value, name, node.right.arguments[0].raw)
   }
 
   getReturnStatementRequire (node) {
@@ -128,6 +128,6 @@ module.exports = class Importer extends AbstractSyntaxTree {
       parent: 'declaration',
       child: { type: 'Identifier', name: identifier }
     }
-    return getImportDeclaration(node.argument.arguments[0].value, identifier)
+    return getImportDeclaration(node.argument.arguments[0].value, identifier, node.argument.arguments[0].raw)
   }
 }

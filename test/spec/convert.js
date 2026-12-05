@@ -356,15 +356,15 @@ test.skip('(convert) it handles optional chaining', () => {
   assert.ok(convert('define/optional-chaining'))
 })
 
-test.skip('it leaves single line comments if required', () => {
+test('it leaves single line comments if required', () => {
   assert.ok(convert('define/single-line-comments', { comments: true }))
 })
 
-test.skip('it leaves multi line comments if required', () => {
+test('it leaves multi line comments if required', () => {
   assert.ok(convert('define/multi-line-comments', { comments: true }))
 })
 
-test.skip('it leaves single line comments in code if required', () => {
+test('it leaves single line comments in code if required', () => {
   assert.ok(convert('define/comments', { comments: true }))
 })
 
@@ -650,13 +650,209 @@ test('(convert) it generates double quotes when asked to', () => {
   `))
 })
 
-test('(convert) it generates double quotes by default', () => {
-  assert.equal(converter(quotes), converter(quotes, { quotes: 'double' }))
-  assert.equal(converter(quotes, { quotes: 'auto' }), converter(quotes, { quotes: 'double' }))
+test('(convert) it keeps the quotes of the input by default', () => {
+  const result = converter(quotes)
+  assert.equal(result, converter(quotes, { quotes: 'auto' }))
+  assert.equal(normalize(result), normalize(`
+    import a from "a";
+    var b = "double";
+    var c = 'single';
+    var d = "it's";
+    var e = 'say "hi"';
+    export default [a, b, c, d, e];
+  `))
 })
 
 test('(convert) it generates a source map together with the requested quotes', () => {
   const result = converter('define(["a"], function (a) { return "b"; });', { quotes: 'single', sourceMap: true })
   assert.equal(normalize(result.source), normalize("import a from 'a'; export default 'b';"))
   assert.equal(typeof result.map, 'string')
+})
+
+// whitespace and comments of the input are kept, the comparisons below are exact
+test('(whitespace) it keeps comments, empty lines and the formatting of the code', () => {
+  const input = [
+    '/* header */',
+    'define(["a"], function (a) {',
+    '    "use strict";',
+    '',
+    '    // a comment',
+    '    var x = 1; // trailing',
+    '',
+    '    /*',
+    '     * a block comment',
+    '     */',
+    '    function b () {',
+    '        return [1, , x]',
+    '    }',
+    '',
+    '    return {',
+    '        x: x,   b: b',
+    '    };',
+    '    // the end',
+    '});',
+    ''
+  ].join('\n')
+  const output = [
+    '/* header */',
+    'import a from "a";',
+    '',
+    '// a comment',
+    'var x = 1; // trailing',
+    '',
+    '/*',
+    ' * a block comment',
+    ' */',
+    'function b () {',
+    '    return [1, , x]',
+    '}',
+    '',
+    'export default {',
+    '    x: x,   b: b',
+    '};',
+    '// the end',
+    ''
+  ].join('\n')
+  assert.equal(converter(input), output)
+})
+
+test('(whitespace) it keeps tabs', () => {
+  const input = 'define(function () {\n\tvar a = 1;\n\treturn function () {\n\t\treturn a;\n\t};\n});\n'
+  const output = 'var a = 1;\nexport default function () {\n\treturn a;\n}\n'
+  assert.equal(converter(input), output)
+})
+
+test('(whitespace) it keeps the comments of exports', () => {
+  const input = [
+    'define(["exports"], function (exports) {',
+    '  /**',
+    '   * first',
+    '   */',
+    '  exports.a = 1; // one',
+    '',
+    '  // second',
+    '  exports.b = function () {',
+    '    return 2;',
+    '  };',
+    '});',
+    ''
+  ].join('\n')
+  const output = [
+    '/**',
+    ' * first',
+    ' */',
+    'var c = 1; // one',
+    '',
+    '// second',
+    'var d = function () {',
+    '  return 2;',
+    '};',
+    'export {c as a, d as b};',
+    ''
+  ].join('\n')
+  assert.equal(converter(input), output)
+})
+
+test('(whitespace) it keeps the comments placed before the object', () => {
+  const input = '// header\ndefine({\n    a: 1,   b: 2\n})\n'
+  const output = '// header\nexport default {\n    a: 1,   b: 2\n}\n'
+  assert.equal(converter(input), output)
+})
+
+test('(whitespace) it keeps the semicolon of the define call', () => {
+  assert.equal(converter('define({ a: 1 });\n'), 'export default { a: 1 };\n')
+  assert.equal(converter('define(["a"], a => a.b);'), 'import a from "a";\nexport default a.b;')
+  assert.equal(converter('define(["a"], a => a.b)'), 'import a from "a";\nexport default a.b')
+})
+
+test('(whitespace) it does not add a semicolon after an exported function or class', () => {
+  assert.equal(converter('define(function () {\n  return function () {};\n});\n'), 'export default function () {}\n')
+  assert.equal(converter('define(function () {\n  return class {};\n});\n'), 'export default class {}\n')
+  assert.equal(converter('define(function () {\n  return 1\n});\n'), 'export default 1\n')
+})
+
+test('(whitespace) it starts a statement in a new line when it follows an import', () => {
+  assert.equal(
+    converter('define(["a"], function (a) { var b = 1; return a + b; });'),
+    'import a from "a";\nvar b = 1; export default a + b;'
+  )
+  assert.equal(
+    converter('define(function (require) { var a = require("a"); var b = 1; return a + b; });'),
+    'import a from "a";\nvar b = 1; export default a + b;'
+  )
+})
+
+test('(whitespace) it removes the indentation of a nested define call', () => {
+  assert.equal(
+    converter('(function () {\n\n  define({\n    hello: "world"\n  });\n\n})();\n'),
+    'export default {\n  hello: "world"\n};\n'
+  )
+  assert.equal(
+    converter('(function () {\n  define(["a"], function (a) {\n    return {\n      a: a\n    };\n  });\n})();\n'),
+    'import a from "a";\nexport default {\n  a: a\n};\n'
+  )
+})
+
+test('(whitespace) it handles a define call that is not a statement', () => {
+  assert.equal(converter('window.a = define({\n  a: 1\n});\n'), 'export default {\n  a: 1\n}\n')
+})
+
+test('(whitespace) it keeps the formatting of a callback with multiple returns', () => {
+  const input = [
+    'define(function () {',
+    '    // a comment',
+    '    if (a) {',
+    '        return 1;',
+    '    } else {',
+    '        return 2;',
+    '    }',
+    '});',
+    ''
+  ].join('\n')
+  const output = [
+    'export default (function () {',
+    '    // a comment',
+    '    if (a) {',
+    '        return 1;',
+    '    } else {',
+    '        return 2;',
+    '    }',
+    '})();',
+    ''
+  ].join('\n')
+  assert.equal(converter(input), output)
+})
+
+test('(whitespace) it places a variable that becomes the first one of a declaration', () => {
+  assert.equal(
+    converter('define(function (require) {\n  var a = require("a"),\n      b = 1;\n  return a + b;\n});\n'),
+    'import a from "a";\nvar b = 1;\nexport default a + b;\n'
+  )
+})
+
+test('(whitespace) it keeps a comment of a statement that becomes the first one', () => {
+  assert.equal(
+    converter('define(function () {\n  "use strict";\n  function a () {\n    "use strict";\n    // kept\n    return 1;\n  }\n  return a;\n});\n'),
+    'function a () {\n  // kept\n  return 1;\n}\nexport default a;\n'
+  )
+})
+
+test('(whitespace) it handles callbacks without statements or indentation', () => {
+  assert.equal(converter('define(function () {})'), '')
+  assert.equal(converter('define(function () {return 1})'), 'export default 1')
+  assert.equal(converter('define(function () {\nreturn 1\n})'), 'export default 1')
+})
+
+test('(whitespace) it keeps the quotes of imports', () => {
+  const input = "define(['a', \"b\"], function (a, b) {\n  var c = require('c');\n  return [a, b, c, 'd'];\n});\n"
+  const output = "import a from 'a';\nimport b from \"b\";\nimport c from 'c';\nexport default [a, b, c, 'd'];\n"
+  assert.equal(converter(input), output)
+})
+
+test('(whitespace) it normalizes the code if the whitespace option is disabled', () => {
+  const input = "define(['a'], function (a) {\n    // a comment\n    return { a: a, b: 'c' }\n});\n"
+  const output = 'import a from "a";\nexport default {\n  a: a,\n  b: "c"\n};\n'
+  assert.equal(converter(input, { whitespace: false }), output)
+  assert.equal(converter('define({ a: 1 })', { whitespace: false }), 'export default {\n  a: 1\n};\n')
+  assert.equal(converter('define(["a"], a => a.b)', { whitespace: false }), 'import a from "a";\nexport default a.b;\n')
 })

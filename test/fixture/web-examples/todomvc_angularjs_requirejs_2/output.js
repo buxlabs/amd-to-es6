@@ -1,5 +1,5 @@
+/*global define*/
 import angular from "angular";
-
 var moduleName = "TodoEscapeDirective";
 angular
   .module(moduleName, [])

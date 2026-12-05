@@ -7,6 +7,7 @@ const getDefineDependencies = require('../lib/getDefineDependencies')
 const getIdentifierReferences = require('../lib/getIdentifierReferences')
 const getThisExpressions = require('../lib/getThisExpressions')
 const isDefineWithExports = require('../lib/isDefineWithExports')
+const spacing = require('../lib/spacing')
 const isReturnStatement = require('../lib/isReturnStatement')
 const isVariableDeclaration = require('../lib/isVariableDeclaration')
 const isRequireCallExpression = require('../lib/isRequireCallExpression')
@@ -23,10 +24,7 @@ function getImmediatelyInvokedFunctionExpression (body) {
       callee: {
         type: 'FunctionExpression',
         params: [],
-        body: {
-          type: 'BlockStatement',
-          body
-        }
+        body
       },
       arguments: []
     }
@@ -44,6 +42,7 @@ function hasUseStrict (body) {
 class Module extends AbstractSyntaxTree {
   constructor (source, options) {
     super(source, options)
+    spacing.remember(this._tree)
     this.analyzer = new Analyzer(this._tree)
     this.importer = new Importer(this._tree, { analyzer: this.analyzer })
     this.exporter = new Exporter(this._tree, { analyzer: this.analyzer })
@@ -56,19 +55,49 @@ class Module extends AbstractSyntaxTree {
 
   convert (options) {
     const define = this.first('CallExpression[callee.name=define]')
+    const statement = this.find('ExpressionStatement').find(node => node.expression === define)
     if (isDefineWithObjectExpression(define)) {
-      this._tree.body = [{
-        type: 'ExportDefaultDeclaration',
-        declaration: define.arguments[0]
-      }]
+      this._tree.body = [this.getExportDefaultDeclaration(define.arguments[0], statement)]
+      this.respace(statement)
     } else {
       this.prepare(define)
       const imports = this.importer.harvest()
       const exports = this.exporter.harvest()
-      const body = this.getBody(define)
+      const callback = getDefineCallbackArguments(define)
+      const body = this.getBody(define, statement)
       const code = this.getCode(body, options)
       this._tree.body = imports.concat(this.exporter.prelude, code, exports)
       this.clean()
+      this.respace(statement, callback.body)
+    }
+  }
+
+  getExportDefaultDeclaration (declaration, statement) {
+    const node = { type: 'ExportDefaultDeclaration', declaration }
+    if (this._tree.spacing) {
+      node.spacing = {
+        beforeDefault: [{ type: 'Whitespace', value: ' ' }],
+        beforeDeclaration: [{ type: 'Whitespace', value: ' ' }]
+      }
+      // the semicolon is kept if the define call ended with one
+      if (statement && 'beforeSemicolon' in statement.spacing) {
+        node.spacing.beforeSemicolon = []
+      }
+    }
+    return node
+  }
+
+  // brings back the whitespace and comments kept by the parser,
+  // the code loses the indentation it had inside of the define call
+  respace (statement, callback) {
+    if (!this._tree.spacing) return
+    spacing.restore(this._tree)
+    spacing.placeStatements(this._tree)
+    if (callback && callback.type === 'BlockStatement' && callback.spacing) {
+      spacing.appendTrailingComments(this._tree, callback)
+      spacing.dedent(this._tree, spacing.getIndentation(callback.heads.body))
+    } else {
+      spacing.dedent(this._tree, spacing.getIndentation(statement && statement.leading))
     }
   }
 
@@ -189,17 +218,21 @@ class Module extends AbstractSyntaxTree {
     if (args.body.type === 'BlockStatement') {
       const types = args.body.body.map(leaf => leaf.type)
       if (!types.includes('ReturnStatement') && types.includes('IfStatement')) {
-        args.body.body = [{ type: 'ReturnStatement', argument: getImmediatelyInvokedFunctionExpression(args.body.body) }]
+        // the block moves to the function with its whitespace and comments
+        args.body = {
+          type: 'BlockStatement',
+          body: [{ type: 'ReturnStatement', argument: getImmediatelyInvokedFunctionExpression(args.body) }]
+        }
       }
     }
   }
 
-  getBody (node) {
+  getBody (node, statement) {
     const args = getDefineCallbackArguments(node)
     if (args.body.type === 'BlockStatement') {
       return args.body.body
     }
-    return [{ type: 'ExportDefaultDeclaration', declaration: args.body }]
+    return [this.getExportDefaultDeclaration(args.body, statement)]
   }
 
   getCode (body, options) {

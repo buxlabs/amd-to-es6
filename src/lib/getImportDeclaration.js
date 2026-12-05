@@ -1,4 +1,5 @@
-module.exports = function (element, param) {
+// raw is the source text of the module name, it keeps the quotes of the input
+module.exports = function (element, param, raw) {
   const specifiers = []
   if (param) {
     if (param.type === 'ObjectPattern') {
@@ -24,7 +25,8 @@ module.exports = function (element, param) {
     specifiers: specifiers,
     source: {
       type: 'Literal',
-      value: element
+      value: element,
+      raw
     }
   }
 }

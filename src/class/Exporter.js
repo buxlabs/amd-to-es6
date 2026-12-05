@@ -99,7 +99,9 @@ module.exports = class Exporter extends AbstractSyntaxTree {
             init: node.right
           }
         ],
-        kind: 'var'
+        kind: 'var',
+        // keeps the comments of the statement that defined the export
+        leading: node.leading
       })
       const index = used.indexOf(node.left.property.name)
       const specifier = {

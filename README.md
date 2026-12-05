@@ -74,7 +74,15 @@ const source = 'define({ hello: 'world' });';
 const result = amdtoes6(source); // export default { hello: 'world' };
 ```
 
-The `quotes` option is `auto` by default, which generates double quotes. Pass `single` or `double` to change it:
+The converter keeps the whitespace, comments, semicolons and quotes of the input. Only the code that it has to move or create is formatted, e.g. the code loses the indentation it had inside of the `define` call.
+
+Pass `whitespace: false` to get the code printed in a uniform style instead, without comments:
+
+```javascript
+const result = amdtoes6(source, { whitespace: false });
+```
+
+The `quotes` option is `auto` by default, which keeps the quotes of the input. Pass `single` or `double` to change them:
 
 ```javascript
 const result = amdtoes6(source, { quotes: 'single' });

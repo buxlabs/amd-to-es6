@@ -1,2 +1,2 @@
-import a from "foo";
-export default a;
+import a from 'foo';
+export default a
