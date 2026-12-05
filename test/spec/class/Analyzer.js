@@ -23,3 +23,11 @@ test('it returns a new free identifier', () => {
   assert.deepEqual(analyzer.createIdentifier(), 'c')
   assert.deepEqual(analyzer.identifiers, ['a', 'b', 'c'])
 })
+
+test('it prefixes identifiers with an underscore when the alphabet is used up', () => {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz'.split('')
+  const source = `var ${alphabet.join(', ')};`
+  const analyzer = new Analyzer(source)
+  assert.deepEqual(analyzer.createIdentifier(), '_a')
+  assert.deepEqual(analyzer.createIdentifier(), '_b')
+})

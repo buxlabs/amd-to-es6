@@ -11,8 +11,12 @@ function compare (result, output) {
   return result.replace(/\s+/g, '') === output.replace(/\s+/g, '')
 }
 
-function run (args) {
-  return spawnSync(process.execPath, [bin, ...args.split(' ')], { encoding: 'utf8' })
+function run (args, options = {}) {
+  return spawnSync(process.execPath, [bin, ...args.split(' ')], { encoding: 'utf8', ...options })
+}
+
+function createTemporaryDirectory () {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'amd-to-es6-'))
 }
 
 test('allows to convert a file through cli', () => {
@@ -121,30 +125,28 @@ test('allows to replace given files within a directory', () => {
   fs.rmdirSync(dirpath)
 })
 
-test.skip("allows to convert a single file and change it's suffix", () => {
-  const src = 'test/fixture/cli/input-replace-suffix/input.js'
-  const filepath = path.join(__dirname, '../../../', src)
-  const result = run(`${src} --replace --suffix=es6`)
-  const destpath = filepath.replace(/\.js$/, '.es6')
-  const output = fs.readFileSync(destpath, 'utf8')
-  fs.unlinkSync(destpath)
+test("allows to convert a single file and change it's suffix", () => {
+  const dir = createTemporaryDirectory()
+  const filepath = path.join(dir, 'input.js')
+  const destpath = path.join(dir, 'input.es6')
   fs.writeFileSync(filepath, 'define(function () { return 142; });')
-  assert.ok(result.status === 0)
-  assert.ok(compare(output, 'export default 142;'))
+  const result = run('input.js --replace --suffix=es6', { cwd: dir })
+  assert.equal(result.status, 0)
+  assert.equal(fs.existsSync(filepath), false)
+  assert.ok(compare(fs.readFileSync(destpath, 'utf8'), 'export default 142;'))
+  fs.rmSync(dir, { recursive: true, force: true })
 })
 
-test.skip('allows to convert multiple files and change their suffix', () => {
-  const dir = 'test/fixture/cli/replace-suffix-files'
-  const dirpath = path.join(__dirname, '../../../', dir)
-  const src = 'test/fixture/cli/replace-suffix-files/input.js'
-  const filepath = path.join(__dirname, '../../../', src)
-  const result = run(`--src=${dirpath} --replace --suffix=es6`)
-  const destpath = filepath.replace(/\.js$/, '.es6')
-  const output = fs.readFileSync(destpath, 'utf8')
+test('allows to convert multiple files and change their suffix', () => {
+  const dir = createTemporaryDirectory()
+  const filepath = path.join(dir, 'input.js')
+  const destpath = path.join(dir, 'input.es6')
   fs.writeFileSync(filepath, 'define(function () { return 617; });')
-  assert.ok(result.status === 0)
-  assert.ok(compare(output, 'export default 617;'))
-  fs.unlinkSync(destpath)
+  const result = run(`--src=${dir} --replace --suffix=es6`)
+  assert.equal(result.status, 0)
+  assert.equal(fs.existsSync(filepath), false)
+  assert.ok(compare(fs.readFileSync(destpath, 'utf8'), 'export default 617;'))
+  fs.rmSync(dir, { recursive: true, force: true })
 })
 
 test('allows to beautify the output', () => {
@@ -167,4 +169,11 @@ test('allows to generate code with double quotes', () => {
 test('throws an error if dest is not provided', () => {
   const result = run('--src=hello')
   assert.ok(result.status === 1)
+})
+
+test('throws an error if the quotes option is invalid', () => {
+  const result = run('--quotes=backtick test/fixture/cli/single-file/input.js')
+  assert.equal(result.status, 1)
+  assert.equal(result.stderr, 'Invalid value for --quotes. Allowed: single, double, auto')
+  assert.equal(result.stdout, '')
 })

@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test test/spec/convert.js test/spec/class/Analyzer.js test/spec/bin/cli.js",
-    "coverage": "node --test --experimental-test-coverage test/spec/convert.js test/spec/class/Analyzer.js test/spec/bin/cli.js"
+    "coverage": "node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 test/spec/convert.js test/spec/class/Analyzer.js test/spec/bin/cli.js"
   },
   "bin": {
     "amdtoes6": "./bin/cli.js"

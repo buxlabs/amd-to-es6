@@ -37,7 +37,6 @@ module.exports = class Exporter extends AbstractSyntaxTree {
         ],
         kind: 'var'
       })
-      used.push(node.left.property.name)
       const index = used.indexOf(node.left.property.name)
       const specifier = {
         type: 'ExportSpecifier',
@@ -47,6 +46,7 @@ module.exports = class Exporter extends AbstractSyntaxTree {
       if (index >= 0) {
         specifiers[index] = specifier
       } else {
+        used.push(node.left.property.name)
         specifiers.push(specifier)
       }
     })

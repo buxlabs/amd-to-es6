@@ -1,6 +1,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { convert, convertWithMap } = require('../helper/spec')
+const converter = require('../../index')
+const Module = require('../../src/class/Module')
 
 test('(convert) it works for an anonymous module', () => {
   assert.ok(convert('amdjs-api/anonymous-module'))
@@ -368,4 +370,30 @@ test.skip('it leaves single line comments in code if required', () => {
 
 test.skip('it handles jsx', () => {
   assert.ok(convert('jsx/react', { jsx: true }))
+})
+
+function normalize (string) {
+  return string.replace(/\s+/g, '')
+}
+
+test('(convert) it works without options', () => {
+  const result = converter('define(function () { return 1; });')
+  assert.equal(normalize(result), 'exportdefault1;')
+})
+
+test('(convert) it skips exports assigned to undefined', () => {
+  const result = converter('define(function (require, exports) { exports.a = undefined; exports.b = 1; });')
+  assert.equal(normalize(result), normalize('var c = 1; export {c as b};'))
+})
+
+test('(convert) it exports the last value when an export is assigned more than once', () => {
+  const result = converter('define(function (require, exports) { exports.a = 1; exports.a = 2; exports.b = 3; });')
+  assert.equal(normalize(result), normalize('var c = 1; var d = 2; var e = 3; export {d as a, e as b};'))
+})
+
+test('(Module) it parses the source with the next option enabled', () => {
+  const options = {}
+  const tree = Module.parse('var a = 1;', options)
+  assert.equal(tree.type, 'Program')
+  assert.equal(options.next, true)
 })
