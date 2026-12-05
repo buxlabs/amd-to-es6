@@ -116,6 +116,7 @@ module.exports = class Exporter extends AbstractSyntaxTree {
         specifiers.push(specifier)
       }
     })
+    if (specifiers.length === 0) return exports
     return exports.concat([{ type: 'ExportNamedDeclaration', specifiers }])
   }
 }

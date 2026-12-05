@@ -856,3 +856,151 @@ test('(whitespace) it normalizes the code if the whitespace option is disabled',
   assert.equal(converter('define({ a: 1 })', { whitespace: false }), 'export default {\n  a: 1\n};\n')
   assert.equal(converter('define(["a"], a => a.b)', { whitespace: false }), 'import a from "a";\nexport default a.b;\n')
 })
+
+// https://github.com/buxlabs/amd-to-es6/issues/127
+test('(require) it converts a require call with dependencies and a callback', () => {
+  const input = "require(['myModule'], function(myModule) {\nmyModule.dosomthing()\n});"
+  const output = "import myModule from 'myModule';\nmyModule.dosomthing()"
+  assert.equal(converter(input), output)
+})
+
+test('(require) it keeps the code around the require call', () => {
+  const input = [
+    '// entry',
+    'require.config({',
+    '    paths: {',
+    '        a: "lib/a"',
+    '    }',
+    '});',
+    '',
+    'require(["a", "b"], function (a, b) {',
+    '    // start',
+    '    a.start(b);',
+    '}, function (error) { console.error(error); });',
+    '',
+    'console.log("after");',
+    ''
+  ].join('\n')
+  const output = [
+    '// entry',
+    'import a from "a";',
+    'import b from "b";',
+    'require.config({',
+    '    paths: {',
+    '        a: "lib/a"',
+    '    }',
+    '});',
+    '',
+    '// start',
+    'a.start(b);',
+    '',
+    'console.log("after");',
+    ''
+  ].join('\n')
+  assert.equal(converter(input), output)
+})
+
+test('(require) it keeps the comments placed before the require call', () => {
+  const input = '// entry\nrequire(["a"], function (a) {\n    a();\n});\nfoo();\n'
+  const output = '// entry\nimport a from "a";\na();\nfoo();\n'
+  assert.equal(converter(input), output)
+})
+
+test('(require) it converts a requirejs call with an arrow function', () => {
+  assert.equal(converter('requirejs(["a"], a => a());'), 'import a from "a";\na();')
+})
+
+test('(require) it does not export the value returned by the callback', () => {
+  assert.equal(converter('require(["a"], function (a) {\n  return a();\n});\n'), 'import a from "a";\na();\n')
+  assert.equal(converter('require(["a"], function (a) {\n  return a()\n});\n'), 'import a from "a";\na()\n')
+  assert.equal(converter('require(["a"], function (a) {\n  a();\n  return;\n});\n'), 'import a from "a";\na();\n')
+  assert.equal(
+    converter('require(["a"], function (a) { return a(); });', { whitespace: false }),
+    'import a from "a";\na();\n'
+  )
+})
+
+test('(require) it wraps a callback that returns early', () => {
+  const input = 'require(["a"], function (a) {\n  if (!a) {\n    return;\n  }\n  a();\n});\n'
+  const output = 'import a from "a";\n(function () {\n  if (!a) {\n    return;\n  }\n  a();\n})();\n'
+  assert.equal(converter(input), output)
+})
+
+test('(require) it handles a callback without statements', () => {
+  assert.equal(converter('foo();\nrequire(["a"], function () {});\n'), 'import "a";\nfoo();\n')
+})
+
+test('(require) it keeps the code around the require call if the whitespace option is disabled', () => {
+  assert.equal(
+    converter('foo();\nrequire(["a"], function (a) { a(); });\nbar();\n', { whitespace: false }),
+    'import a from "a";\nfoo();\na();\nbar();\n'
+  )
+})
+
+test('(require) it does not change files without a require call that can be converted', () => {
+  const inputs = [
+    'const a = require("a");\nmodule.exports = a;\n',
+    'require("a");\n',
+    'require(["a"]);\n',
+    'require(["a"], callback);\n',
+    'require("a", function () {});\n',
+    'var required = 1;\n',
+    'foo.require(["a"], function () {});\n',
+    'if (a) { require(["a"], function () {}); }\n'
+  ]
+  inputs.forEach(input => assert.equal(converter(input), input))
+})
+
+test('(convert) it converts module.exports to a default export', () => {
+  const input = [
+    'define(function(require, exports, module) {',
+    "  var $ = require('jquery');",
+    '',
+    '  // the api',
+    '  module.exports = {',
+    '    foo: $',
+    '  };',
+    '});',
+    ''
+  ].join('\n')
+  const output = [
+    "import $ from 'jquery';",
+    '',
+    '// the api',
+    'export default {',
+    '  foo: $',
+    '};',
+    ''
+  ].join('\n')
+  assert.equal(converter(input), output)
+})
+
+test('(convert) it converts module.exports with a function or without a semicolon', () => {
+  assert.equal(
+    converter('define(function(require, exports, module) {\n  module.exports = function () {};\n});\n'),
+    'export default function () {}\n'
+  )
+  assert.equal(
+    converter('define(function(require, exports, module) {\n  module.exports = 1\n});\n'),
+    'export default 1\n'
+  )
+  assert.equal(
+    converter('define(function(require, exports, module) {\n  module.exports = { a: 1 }\n});\n', { whitespace: false }),
+    'export default {\n  a: 1\n};\n'
+  )
+})
+
+test('(convert) it converts only a plain module.exports assignment', () => {
+  const inputs = [
+    'module["exports"] = 1;',
+    'module.exports += 1;',
+    'module.id = 1;',
+    'foo.exports = 1;',
+    'module.exports.a = 1;',
+    'a = 1;',
+    'a++;'
+  ]
+  inputs.forEach(input => {
+    assert.equal(converter(`define(function(require, exports, module) {\n  ${input}\n});\n`), `${input}\n`)
+  })
+})

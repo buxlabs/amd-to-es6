@@ -145,6 +145,43 @@ export default Marionette.Object.extend({
 });
 ```
 
+**AMD**
+
+```javascript
+require(['app'], function (app) {
+    app.start();
+});
+```
+
+**ES**
+
+```javascript
+import app from 'app';
+app.start();
+```
+
+**CMD**
+
+```javascript
+define(function (require, exports, module) {
+    var $ = require('jquery');
+
+    module.exports = {
+        find: $
+    };
+});
+```
+
+**ES**
+
+```javascript
+import $ from 'jquery';
+
+export default {
+    find: $
+};
+```
+
 There are more examples in the test/fixture directory
 
 ## Maintainers

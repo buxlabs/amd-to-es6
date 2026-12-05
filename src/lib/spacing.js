@@ -103,10 +103,23 @@ function placeStatements (program) {
     if (index === 0) {
       return { before: [...clone(head.before), ...trimStart(entry ? entry.before : [])] }
     }
+    // the trivia that used to start the file has already been written
+    if (entry === head) {
+      return { ...entry, before: [{ type: 'Whitespace', value: '\n' }] }
+    }
     // statements written in one line stay together
     if (!entry || hasLineEnd(entry.before) || program.body[index - 1].leading) return entry
     return { ...entry, before: [{ type: 'Whitespace', value: '\n' }, ...trimStart(entry.before)] }
   })
+}
+
+// makes the item start with the trivia that precedes the given statement
+function inherit (item, statement) {
+  if (!item || !item.leading || !statement.leading) return
+  item.leading = {
+    ...item.leading,
+    before: [...clone(statement.leading.before), ...trimStart(item.leading.before)]
+  }
 }
 
 // keeps the comments placed after the last statement of the given block
@@ -150,6 +163,7 @@ module.exports = {
   remember,
   restore,
   placeStatements,
+  inherit,
   appendTrailingComments,
   getIndentation,
   dedent

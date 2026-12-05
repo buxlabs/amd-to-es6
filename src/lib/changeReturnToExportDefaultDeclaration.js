@@ -1,20 +1,8 @@
-const TYPES_WITHOUT_SEMICOLON = ['FunctionExpression', 'ClassExpression']
-
-function getSpacing (node) {
-  const { beforeArgument, beforeSemicolon } = node.spacing
-  const spacing = {
-    beforeDefault: [{ type: 'Whitespace', value: ' ' }],
-    beforeDeclaration: beforeArgument
-  }
-  if (beforeSemicolon && !TYPES_WITHOUT_SEMICOLON.includes(node.argument.type)) {
-    spacing.beforeSemicolon = beforeSemicolon
-  }
-  return spacing
-}
+const getExportDefaultSpacing = require('./getExportDefaultSpacing')
 
 module.exports = function changeReturnToExportDefaultDeclaration (node) {
   if (node.spacing) {
-    node.spacing = getSpacing(node)
+    node.spacing = getExportDefaultSpacing(node, node.argument, node.spacing.beforeArgument)
   }
   node.type = 'ExportDefaultDeclaration'
   node.declaration = node.argument

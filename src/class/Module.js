@@ -12,6 +12,10 @@ const isReturnStatement = require('../lib/isReturnStatement')
 const isVariableDeclaration = require('../lib/isVariableDeclaration')
 const isRequireCallExpression = require('../lib/isRequireCallExpression')
 const changeReturnToExportDefaultDeclaration = require('../lib/changeReturnToExportDefaultDeclaration')
+const changeReturnToExpressionStatement = require('../lib/changeReturnToExpressionStatement')
+const isModuleExportsAssignment = require('../lib/isModuleExportsAssignment')
+const changeModuleExportsToExportDefaultDeclaration = require('../lib/changeModuleExportsToExportDefaultDeclaration')
+const isRequireWithArrayAndCallback = require('../lib/isRequireWithArrayAndCallback')
 const Analyzer = require('./Analyzer')
 const Importer = require('./Importer')
 const Exporter = require('./Exporter')
@@ -57,18 +61,47 @@ class Module extends AbstractSyntaxTree {
     const define = this.first('CallExpression[callee.name=define]')
     const statement = this.find('ExpressionStatement').find(node => node.expression === define)
     if (isDefineWithObjectExpression(define)) {
-      this._tree.body = [this.getExportDefaultDeclaration(define.arguments[0], statement)]
-      this.respace(statement)
+      const declaration = define.arguments[0]
+      this._tree.body = [this.getExportDefaultDeclaration(declaration, statement)]
+      this.dedent(statement, declaration)
+      this.respace(declaration)
     } else {
       this.prepare(define)
+      const callback = getDefineCallbackArguments(define)
+      this.dedent(statement, callback.body)
       const imports = this.importer.harvest()
       const exports = this.exporter.harvest()
-      const callback = getDefineCallbackArguments(define)
       const body = this.getBody(define, statement)
       const code = this.getCode(body, options)
-      this._tree.body = imports.concat(this.exporter.prelude, code, exports)
+      const { before, after } = this.getSurroundingCode(statement, code)
+      this._tree.body = imports.concat(before, this.exporter.prelude, code, exports, after)
       this.clean()
-      this.respace(statement, callback.body)
+      this.respace(callback.body)
+    }
+  }
+
+  // require(['foo'], function (foo) {}) is an entry point, it is converted
+  // like a define call, but it has no exports and the code around it stays
+  convertRequire (options) {
+    const statement = this._tree.body.find(isRequireWithArrayAndCallback)
+    if (!statement) return false
+    statement.expression.callee.name = 'define'
+    statement.expression.arguments = statement.expression.arguments.slice(0, 2)
+    this.isEntry = true
+    this.convert(options)
+    return true
+  }
+
+  getSurroundingCode (statement, code) {
+    if (!this.isEntry) return { before: [], after: [] }
+    const index = this._tree.body.indexOf(statement)
+    // the code starts where the require call used to
+    if (index > 0) {
+      spacing.inherit(code[0], statement)
+    }
+    return {
+      before: this._tree.body.slice(0, index),
+      after: this._tree.body.slice(index + 1)
     }
   }
 
@@ -87,17 +120,23 @@ class Module extends AbstractSyntaxTree {
     return node
   }
 
-  // brings back the whitespace and comments kept by the parser,
+  hasStatements (code) {
+    return code.type === 'BlockStatement' && code.spacing !== undefined
+  }
+
   // the code loses the indentation it had inside of the define call
-  respace (statement, callback) {
+  dedent (statement, code) {
+    const entry = this.hasStatements(code) ? code.heads.body : statement && statement.leading
+    spacing.dedent(code, spacing.getIndentation(entry))
+  }
+
+  // brings back the whitespace and comments kept by the parser
+  respace (code) {
     if (!this._tree.spacing) return
     spacing.restore(this._tree)
     spacing.placeStatements(this._tree)
-    if (callback && callback.type === 'BlockStatement' && callback.spacing) {
-      spacing.appendTrailingComments(this._tree, callback)
-      spacing.dedent(this._tree, spacing.getIndentation(callback.heads.body))
-    } else {
-      spacing.dedent(this._tree, spacing.getIndentation(statement && statement.leading))
+    if (this.hasStatements(code)) {
+      spacing.appendTrailingComments(this._tree, code)
     }
   }
 
@@ -232,13 +271,18 @@ class Module extends AbstractSyntaxTree {
     if (args.body.type === 'BlockStatement') {
       return args.body.body
     }
+    if (this.isEntry) {
+      return [{ type: 'ExpressionStatement', expression: args.body }]
+    }
     return [this.getExportDefaultDeclaration(args.body, statement)]
   }
 
   getCode (body, options) {
     return body.map(node => {
       if (isReturnStatement(node)) {
-        return changeReturnToExportDefaultDeclaration(node)
+        return this.isEntry ? changeReturnToExpressionStatement(node) : changeReturnToExportDefaultDeclaration(node)
+      } else if (isModuleExportsAssignment(node)) {
+        return changeModuleExportsToExportDefaultDeclaration(node)
       } else if (isRequireCallExpression(node)) {
         return null
       } else if (isVariableDeclaration(node)) {

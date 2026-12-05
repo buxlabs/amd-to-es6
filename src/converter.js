@@ -5,13 +5,16 @@ const { convertDynamicImport, revertDynamicImportConversion } = require('./utili
 
 module.exports = function (source, options) {
   options = { whitespace: true, ...options }
-  if (source.indexOf('define') === -1) { return source }
+  if (!/define|require/.test(source)) { return source }
+  const original = source
   source = convertDynamicImport(source)
 
   const module = new Module(source, options)
 
   if (module.has('CallExpression[callee.name="define"]')) {
     module.convert(options)
+  } else if (!module.convertRequire(options)) {
+    return original
   }
 
   let code = module.toSource(options)
