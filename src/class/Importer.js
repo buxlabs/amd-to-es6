@@ -10,6 +10,10 @@ const isRequireSugarVariableDeclarator = require('../lib/isRequireSugarVariableD
 const isRequireSugarVariableDeclaratorWithMemberExpression = require('../lib/isRequireSugarVariableDeclaratorWithMemberExpression')
 const isRequireMemberCallExpression = require('../lib/isRequireMemberCallExpression')
 const isRequireMemberExpressionAssignment = require('../lib/isRequireMemberExpressionAssignment')
+const isRequireIdentifierAssignment = require('../lib/isRequireIdentifierAssignment')
+const isIdentifierWrite = require('../lib/isIdentifierWrite')
+const getIdentifierReferences = require('../lib/getIdentifierReferences')
+const getDefineCallbackArguments = require('../lib/getDefineCallbackArguments')
 const isRequireReturnStatement = require('../lib/isRequireReturnStatement')
 
 module.exports = class Importer extends AbstractSyntaxTree {
@@ -22,7 +26,7 @@ module.exports = class Importer extends AbstractSyntaxTree {
     const node = this.first('CallExpression[callee.name="define"]')
     if (!isDefineWithDependencies(node)) { return [] }
     return this.getDefineDependencies(node).concat(
-      this.getRequireSugarDependencies()
+      this.getRequireSugarDependencies(node)
     )
   }
 
@@ -30,8 +34,10 @@ module.exports = class Importer extends AbstractSyntaxTree {
     return generateImports(getDefineDependencies(node))
   }
 
-  getRequireSugarDependencies () {
+  getRequireSugarDependencies (define) {
     const nodes = []
+    const callback = getDefineCallbackArguments(define)
+    const body = callback.body.type === 'BlockStatement' ? callback.body.body : []
     this.walk(node => {
       if (isRequireSugarVariableDeclarator(node)) {
         nodes.push(this.getVariableDeclaratorRequire(node))
@@ -41,6 +47,8 @@ module.exports = class Importer extends AbstractSyntaxTree {
         nodes.push(this.getExpressionStatementRequire(node))
       } else if (isRequireMemberCallExpression(node)) {
         nodes.push(this.getMemberExpressionRequire(node))
+      } else if (isRequireIdentifierAssignment(node)) {
+        nodes.push(this.getIdentifierAssignmentRequire(node, body))
       } else if (isRequireMemberExpressionAssignment(node)) {
         nodes.push(this.getAssignmentExpressionRequire(node))
       } else if (isRequireReturnStatement(node)) {
@@ -90,6 +98,28 @@ module.exports = class Importer extends AbstractSyntaxTree {
       child: { type: 'Identifier', name: identifier }
     }
     return getImportDeclaration(node.right.arguments[0].value, identifier)
+  }
+
+  // var foo; foo = require('foo') can become import foo from 'foo'
+  // if the variable is declared at the top level of the callback
+  // and the require is the only value it ever gets
+  getIdentifierAssignmentRequire (node, body) {
+    const name = node.left.name
+    const declaration = body.find(leaf => {
+      return leaf.type === 'VariableDeclaration' &&
+        leaf.declarations.some(declarator => declarator.id.name === name && !declarator.init)
+    })
+    const isStatement = body.some(leaf => leaf.type === 'ExpressionStatement' && leaf.expression === node)
+    const writes = getIdentifierReferences(this._tree, name).filter(isIdentifierWrite)
+    if (!declaration || !isStatement || writes.length !== 2) {
+      return this.getAssignmentExpressionRequire(node)
+    }
+    declaration.declarations = declaration.declarations.filter(declarator => declarator.id.name !== name)
+    if (declaration.declarations.length === 0) {
+      declaration.remove = true
+    }
+    node.remove = true
+    return getImportDeclaration(node.right.arguments[0].value, name)
   }
 
   getReturnStatementRequire (node) {

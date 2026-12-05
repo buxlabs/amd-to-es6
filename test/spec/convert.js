@@ -572,3 +572,53 @@ test('(convert) it replaces this with globalThis in an arrow function callback t
   const result = converter('define(["exports"], (exports) => { exports.a = this; });')
   assert.equal(normalize(result), normalize('var b = globalThis; export {b as a};'))
 })
+
+// https://github.com/buxlabs/amd-to-es6/issues/114
+test('(convert) it converts a require assigned to a variable declared earlier', () => {
+  assert.ok(convert('define/issue-114'))
+})
+
+test('(convert) it removes the declaration when every variable becomes an import', () => {
+  const result = converter('define(function (require) { var Foo, Bar; Foo = require("foo"); Bar = require("bar"); return Foo(Bar); });')
+  assert.equal(normalize(result), normalize('import Foo from "foo"; import Bar from "bar"; export default Foo(Bar);'))
+})
+
+test('(convert) it keeps the assignment when the variable is assigned more than once', () => {
+  const result = converter('define(function (require) { var Foo; Foo = require("foo"); Foo = 2; return Foo; });')
+  assert.equal(normalize(result), normalize('import a from "foo"; var Foo; Foo = a; Foo = 2; export default Foo;'))
+})
+
+test('(convert) it keeps the assignment when the variable is updated', () => {
+  const result = converter('define(function (require) { var Foo; Foo = require("foo"); Foo++; return Foo; });')
+  assert.equal(normalize(result), normalize('import a from "foo"; var Foo; Foo = a; Foo++; export default Foo;'))
+})
+
+test('(convert) it keeps the assignment when the name is used for a parameter', () => {
+  const result = converter('define(function (require) { var Foo; Foo = require("foo"); return function (Foo) { return Foo; }; });')
+  assert.equal(normalize(result), normalize('import a from "foo"; var Foo; Foo = a; export default function (Foo) { return Foo; }'))
+})
+
+test('(convert) it keeps the assignment when the name is used in a pattern', () => {
+  const result = converter('define(function (require) { var Foo; Foo = require("foo"); [Foo] = [1]; return Foo; });')
+  assert.equal(normalize(result), normalize('import a from "foo"; var Foo; Foo = a; [Foo] = [1]; export default Foo;'))
+})
+
+test('(convert) it keeps the assignment when the require is conditional', () => {
+  const result = converter('define(function (require) { var Foo; if (bar) { Foo = require("foo"); } return Foo; });')
+  assert.equal(normalize(result), normalize('import a from "foo"; var Foo; if (bar) { Foo = a; } export default Foo;'))
+})
+
+test('(convert) it keeps the assignment when the variable is not declared in the callback', () => {
+  const result = converter('define(function (require) { Foo = require("foo"); });')
+  assert.equal(normalize(result), normalize('import a from "foo"; Foo = a;'))
+})
+
+test('(convert) it keeps the assignment when the variable is declared with a value', () => {
+  const result = converter('define(function (require) { var Foo = 1; Foo = require("foo"); return Foo; });')
+  assert.equal(normalize(result), normalize('import a from "foo"; var Foo = 1; Foo = a; export default Foo;'))
+})
+
+test('(convert) it keeps the assignment in a callback without a block', () => {
+  const result = converter('define(require => Foo = require("foo"));')
+  assert.equal(normalize(result), normalize('import a from "foo"; export default Foo = a;'))
+})
