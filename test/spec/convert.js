@@ -407,3 +407,107 @@ test('(convert) it throws on jsx when the jsx option is not set', () => {
   const input = 'define(["react"], (React) => { return <div />; });'
   assert.throws(() => converter(input), /Unexpected token/)
 })
+
+// https://github.com/buxlabs/amd-to-es6/issues/106
+test('(convert) it keeps the exports object when it is passed around and returned', () => {
+  assert.ok(convert('define/issue-106'))
+})
+
+test('(convert) it handles an exports dependency bound to a different name', () => {
+  const result = converter('define(["exports"], function (_) { _.a = 1; _.b = 2; });')
+  assert.equal(normalize(result), normalize('var c = 1; var d = 2; export {c as a, d as b};'))
+})
+
+test('(convert) it does not rename properties that share the name of the exports parameter', () => {
+  const result = converter('define(["exports", "x"], function (e, x) { x.e = { e: 1 }; x[e] = 2; e.a = 3; });')
+  assert.equal(normalize(result), normalize(`
+    import x from "x";
+    var exports = {};
+    x.e = { e: 1 };
+    x[exports] = 2;
+    exports.a = 3;
+    var b = exports.a;
+    export {b as a};
+  `))
+})
+
+test('(convert) it expands shorthand properties that use the exports parameter', () => {
+  const result = converter('define(["exports", "x"], function (e, x) { x({ e }); x({ [e]: 1 }); });')
+  assert.equal(normalize(result), normalize(`
+    import x from "x";
+    var exports = {};
+    x({ e: exports });
+    x({ [exports]: 1 });
+  `))
+})
+
+test('(convert) it does not rename the exports parameter when the exports name is taken', () => {
+  const result = converter('define(["exports"], function (_) { var exports = 1; _.a = exports; });')
+  assert.equal(normalize(result), normalize('var exports = 1; _.a = exports;'))
+})
+
+test('(convert) it ignores an exports dependency without a matching parameter', () => {
+  const result = converter('define(["foo", "exports"], function (foo) { return foo; });')
+  assert.equal(normalize(result), normalize('import foo from "foo"; export default foo;'))
+})
+
+test('(convert) it ignores an exports dependency bound to a pattern', () => {
+  const result = converter('define(["exports"], function ({ a }) { return a; });')
+  assert.equal(normalize(result), normalize('export default a;'))
+})
+
+test('(convert) it keeps the exports object when an export is read', () => {
+  const result = converter('define(["exports"], function (exports) { exports.a = 1; exports.a = 2; log(exports.a); });')
+  assert.equal(normalize(result), normalize(`
+    var exports = {};
+    exports.a = 1;
+    exports.a = 2;
+    log(exports.a);
+    var b = exports.a;
+    export {b as a};
+  `))
+})
+
+test('(convert) it keeps the exports object when nothing is assigned to it', () => {
+  const result = converter('define(["exports"], function (exports) { register(exports); });')
+  assert.equal(normalize(result), normalize('var exports = {}; register(exports);'))
+})
+
+test('(convert) it keeps the exports object in a callback without a block', () => {
+  const result = converter('define(["exports"], exports => register(exports));')
+  assert.equal(normalize(result), normalize('var exports = {}; export default register(exports);'))
+})
+
+test('(convert) it prefers the returned value over exports.default when exports is used as a value', () => {
+  const result = converter('define(["exports"], function (exports) { exports.default = 1; exports.a = 2; register(exports); return 5; });')
+  assert.equal(normalize(result), normalize(`
+    var exports = {};
+    exports.default = 1;
+    exports.a = 2;
+    register(exports);
+    export default 5;
+    var b = exports.a;
+    export {b as a};
+  `))
+})
+
+test('(convert) it exports default from the exports object when there is no return', () => {
+  const result = converter('define(["exports"], function (exports) { exports.default = 1; register(exports); });')
+  assert.equal(normalize(result), normalize(`
+    var exports = {};
+    exports.default = 1;
+    register(exports);
+    var a = exports.default;
+    export {a as default};
+  `))
+})
+
+test('(convert) it does not keep the exports object for the __esModule definition', () => {
+  const result = converter('define(["exports"], function (exports) { Object.defineProperty(exports, "__esModule", { value: true }); exports.a = 1; });')
+  assert.equal(normalize(result), normalize('var b = 1; export {b as a};'))
+})
+
+test('(convert) it keeps the exports object when other properties are defined on it', () => {
+  const result = converter('define(["exports"], function (exports) { Object.defineProperty(exports, "a", { value: 1 }); });')
+  assert.equal(normalize(result), normalize('var exports = {}; Object.defineProperty(exports, "a", { value: 1 });'))
+})

@@ -3,6 +3,8 @@
 const AbstractSyntaxTree = require('abstract-syntax-tree')
 const isDefineWithObjectExpression = require('../lib/isDefineWithObjectExpression')
 const getDefineCallbackArguments = require('../lib/getDefineCallbackArguments')
+const getDefineDependencies = require('../lib/getDefineDependencies')
+const getIdentifierReferences = require('../lib/getIdentifierReferences')
 const isReturnStatement = require('../lib/isReturnStatement')
 const isVariableDeclaration = require('../lib/isVariableDeclaration')
 const isRequireCallExpression = require('../lib/isRequireCallExpression')
@@ -55,15 +57,31 @@ class Module extends AbstractSyntaxTree {
       const exports = this.exporter.harvest()
       const body = this.getBody(define)
       const code = this.getCode(body, options)
-      this._tree.body = imports.concat(code, exports)
+      this._tree.body = imports.concat(this.exporter.prelude, code, exports)
       this.clean()
     }
   }
 
   prepare (define) {
+    this.renameExportsParameter(define)
     this.removeTrueIfStatements()
     this.flattenAssignments()
     this.wrapMultipleReturns(define)
+  }
+
+  // the callback can bind the exports dependency to any name, e.g.
+  // define(['exports'], function (_) {}), the rest of the conversion
+  // expects the identifier to be called exports
+  renameExportsParameter (define) {
+    const dependency = getDefineDependencies(define).find(dependency => dependency.element === 'exports')
+    if (!dependency || typeof dependency.param !== 'string' || dependency.param === 'exports') return
+    if (getIdentifierReferences(this._tree, 'exports').length > 0) return
+    getIdentifierReferences(this._tree, dependency.param).forEach(({ node, parent }) => {
+      node.name = 'exports'
+      if (parent.type === 'Property' && parent.shorthand) {
+        parent.shorthand = false
+      }
+    })
   }
 
   removeTrueIfStatements () {
