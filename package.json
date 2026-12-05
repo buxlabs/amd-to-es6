@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test test/spec/convert.js test/spec/class/Analyzer.js test/spec/bin/cli.js",
-    "coverage": "nyc npm test"
+    "coverage": "node --test --experimental-test-coverage test/spec/convert.js test/spec/class/Analyzer.js test/spec/bin/cli.js"
   },
   "bin": {
     "amdtoes6": "./bin/cli.js"
@@ -29,7 +29,6 @@
   },
   "homepage": "https://github.com/buxlabs/amd-to-es6#readme",
   "devDependencies": {
-    "nyc": "^17.1.0",
     "shelljs": "^0.10.0"
   },
   "dependencies": {
