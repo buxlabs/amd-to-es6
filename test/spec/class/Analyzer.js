@@ -1,19 +1,20 @@
-const test = require('ava')
+const test = require('node:test')
+const assert = require('node:assert/strict')
 const Analyzer = require('../../../src/class/Analyzer')
 
-test('it returns all identifiers from given ast', assert => {
+test('it returns all identifiers from given ast', () => {
   const source = 'var x = 0'
   const analyzer = new Analyzer(source)
   assert.deepEqual(analyzer.identifiers, ['x'])
 })
 
-test('it returns unique identifiers', assert => {
+test('it returns unique identifiers', () => {
   const source = 'var x = 0; x += 1'
   const analyzer = new Analyzer(source)
   assert.deepEqual(analyzer.identifiers, ['x'])
 })
 
-test('it returns a new free identifier', assert => {
+test('it returns a new free identifier', () => {
   const source = 'var a = 0;'
   const analyzer = new Analyzer(source)
   assert.deepEqual(analyzer.identifiers, ['a'])
