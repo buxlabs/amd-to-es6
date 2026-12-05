@@ -72,6 +72,10 @@ class Module extends AbstractSyntaxTree {
     }
   }
 
+  toSource (options) {
+    return AbstractSyntaxTree.generate(this._tree, { quotes: options.quotes })
+  }
+
   prepare (define) {
     this.renameExportsParameter(define)
     this.replaceThisExpressions(define)

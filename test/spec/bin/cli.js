@@ -158,3 +158,24 @@ test('fails on jsx syntax if the jsx option is not provided', () => {
   assert.notEqual(result.status, 0)
   assert.equal(result.stdout, '')
 })
+
+// https://github.com/buxlabs/amd-to-es6/issues/121
+test('uses auto quotes by default', () => {
+  const result = run('test/fixture/cli/double-quotes/input.js')
+  const auto = run('--quotes=auto test/fixture/cli/double-quotes/input.js')
+  assert.equal(result.status, 0)
+  assert.equal(result.stdout, auto.stdout)
+  assert.ok(compare(result.stdout, 'export default { hello: "world" };'))
+})
+
+test('allows to generate code with single quotes', () => {
+  const result = run('--quotes=single test/fixture/cli/double-quotes/input.js')
+  assert.equal(result.status, 0)
+  assert.ok(compare(result.stdout, "export default { hello: 'world' };"))
+})
+
+test('accepts the quotes option in any letter case', () => {
+  const result = run('--quotes=SINGLE test/fixture/cli/double-quotes/input.js')
+  assert.equal(result.status, 0)
+  assert.ok(compare(result.stdout, "export default { hello: 'world' };"))
+})

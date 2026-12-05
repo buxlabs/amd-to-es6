@@ -60,7 +60,7 @@ Convert multiple files and replace them with:
     --replace           Replace the input files with results
     --suffix <string>   Replace suffix of the files
     --jsx               Support JSX syntax in the source files
-    --quotes            Single, double or auto quotes in the output
+    --quotes <type>     Single, double or auto quotes in the output (default: auto)
 
 ```
 
@@ -72,6 +72,12 @@ Convert a single file with:
 const amdtoes6 = require('@buxlabs/amd-to-es6');
 const source = 'define({ hello: 'world' });';
 const result = amdtoes6(source); // export default { hello: 'world' };
+```
+
+The `quotes` option is `auto` by default, which generates double quotes. Pass `single` or `double` to change it:
+
+```javascript
+const result = amdtoes6(source, { quotes: 'single' });
 ```
 
 ## Examples

@@ -20,14 +20,15 @@ program
   .option(
     "--quotes <type>",
     "Single, double or auto quotes in the output",
-    "single"
+    "auto"
   )
   .parse(process.argv);
 
 const settings = program.opts();
+settings.quotes = settings.quotes.toLowerCase();
 
 // Validate quotes option (previously validated via regex in older commander)
-if (settings.quotes && !/^(single|double|auto)$/i.test(settings.quotes)) {
+if (!/^(single|double|auto)$/.test(settings.quotes)) {
   process.stderr.write(
     "Invalid value for --quotes. Allowed: single, double, auto"
   );

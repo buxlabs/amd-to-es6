@@ -622,3 +622,41 @@ test('(convert) it keeps the assignment in a callback without a block', () => {
   const result = converter('define(require => Foo = require("foo"));')
   assert.equal(normalize(result), normalize('import a from "foo"; export default Foo = a;'))
 })
+
+// https://github.com/buxlabs/amd-to-es6/issues/121
+const quotes = 'define(["a"], function (a) { var b = "double"; var c = \'single\'; var d = "it\'s"; var e = \'say "hi"\'; return [a, b, c, d, e]; });'
+
+test('(convert) it generates single quotes when asked to', () => {
+  const result = converter(quotes, { quotes: 'single' })
+  assert.equal(normalize(result), normalize(`
+    import a from 'a';
+    var b = 'double';
+    var c = 'single';
+    var d = 'it\\'s';
+    var e = 'say "hi"';
+    export default [a, b, c, d, e];
+  `))
+})
+
+test('(convert) it generates double quotes when asked to', () => {
+  const result = converter(quotes, { quotes: 'double' })
+  assert.equal(normalize(result), normalize(`
+    import a from "a";
+    var b = "double";
+    var c = "single";
+    var d = "it's";
+    var e = "say \\"hi\\"";
+    export default [a, b, c, d, e];
+  `))
+})
+
+test('(convert) it generates double quotes by default', () => {
+  assert.equal(converter(quotes), converter(quotes, { quotes: 'double' }))
+  assert.equal(converter(quotes, { quotes: 'auto' }), converter(quotes, { quotes: 'double' }))
+})
+
+test('(convert) it generates a source map together with the requested quotes', () => {
+  const result = converter('define(["a"], function (a) { return "b"; });', { quotes: 'single', sourceMap: true })
+  assert.equal(normalize(result.source), normalize("import a from 'a'; export default 'b';"))
+  assert.equal(typeof result.map, 'string')
+})

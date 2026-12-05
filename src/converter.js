@@ -14,7 +14,7 @@ module.exports = function (source, options) {
     module.convert(options)
   }
 
-  let code = module.source
+  let code = module.toSource(options)
   code = revertDynamicImportConversion(code)
 
   if (options.sourceMap) {
